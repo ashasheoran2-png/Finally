@@ -13,7 +13,7 @@ export default async function DashboardPage() {
     .select('id, ticket_number, subject, status, priority, assignee_id, customer:customers!tickets_customer_fk(name), assignee:profiles!tickets_assignee_fk(full_name), sla:ticket_sla_tracking(resolution_due_at, resolution_state)')
     .order('updated_at', { ascending: false }).limit(500);
   const { data: events } = await s.from('ticket_events')
-    .select('id, event_type, created_at, ticket:tickets!ticket_events_ticket_fk(ticket_number, subject), actor:profiles!ticket_events_actor_fk(full_name)')
+    .select('id, event_type, created_at, actor_label, ticket:tickets!ticket_events_ticket_fk(ticket_number, subject), actor:profiles!ticket_events_actor_fk(full_name)')
     .order('created_at', { ascending: false }).limit(8);
 
   type Row = { id: string; ticket_number: number; subject: string; status: string; priority: string; assignee_id: string | null; customer: { name: string } | null; assignee: { full_name: string | null } | null; sla: { resolution_due_at: string; resolution_state: string }[] | null };
@@ -81,9 +81,9 @@ export default async function DashboardPage() {
           <div className="stack">
             {(events ?? []).map((e: any) => (
               <div key={e.id} className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-                <Avatar name={e.actor?.full_name ?? 'System'} />
+                <Avatar name={e.actor?.full_name ?? e.actor_label ?? 'System'} />
                 <div>
-                  <div><strong>{e.actor?.full_name ?? 'System'}</strong> · {describe(e.event_type)}</div>
+                  <div><strong>{e.actor?.full_name ?? e.actor_label ?? 'System'}</strong> · {describe(e.event_type)}</div>
                   <div className="muted">#{e.ticket?.ticket_number} {e.ticket?.subject} · {new Date(e.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</div>
                 </div>
               </div>

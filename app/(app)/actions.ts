@@ -35,6 +35,23 @@ export async function assignTicketAction(formData: FormData): Promise<void> {
   revalidatePath('/inbox');
 }
 
+export async function updateTicketDetailsAction(formData: FormData): Promise<void> {
+  const id = String(formData.get('ticket_id'));
+  const v = (k: string) => String(formData.get(k) ?? '');
+  await rpc('update_ticket_details', {
+    p_ticket_id: id,
+    p_issue_type: v('issue_type'),
+    p_sub_issue_type: v('sub_issue_type'),
+    p_sub_sub_issue_type: v('sub_sub_issue_type'),
+    p_order_id: v('order_id'),
+    p_product_name: v('product_name'),
+    p_warehouse_name: v('warehouse_name'),
+    p_parameter_message: v('parameter_message'),
+    p_agent_comment: v('agent_comment'),
+  });
+  revalidatePath(`/tickets/${id}`);
+}
+
 export async function addNoteAction(formData: FormData): Promise<void> {
   const id = String(formData.get('ticket_id'));
   await rpc('add_ticket_note', { p_ticket_id: id, p_body: String(formData.get('body') ?? '') });
@@ -50,7 +67,6 @@ export async function sendReplyAction(formData: FormData): Promise<void> {
   revalidatePath('/inbox');
 }
 
-/** Bulk actions from the inbox: assign to me, set status or priority. Each ticket goes through the same RPC. */
 export async function bulkTicketAction(formData: FormData): Promise<void> {
   const ids = formData.getAll('ids').map(String);
   const action = String(formData.get('bulk_action'));
@@ -66,51 +82,48 @@ export async function bulkTicketAction(formData: FormData): Promise<void> {
   revalidatePath('/inbox');
 }
 
+/** New ticket: requester is typed as an email. Existing customers are matched; new ones are created. */
 export async function createTicketAction(formData: FormData): Promise<string> {
-  const ctx = await getContext();
-  if (!ctx) throw new Error('Not signed in');
-  if (!ctx.profile?.organization_id) throw new Error('Your account is not linked to an organization yet. Ask an admin.');
-  const orgId = ctx.profile.organization_id;
-
-  let customerId = String(formData.get('customer_id') ?? '');
-  if (!customerId) {
-    // No existing customer chosen: create one from the name and email entered on the form.
-    const email = String(formData.get('new_email') ?? '').trim().toLowerCase();
-    const name = String(formData.get('new_name') ?? '').trim();
-    if (!name || !email) throw new Error('Choose a customer, or enter a name and email for a new one.');
-    const { data: existing } = await ctx.supabase.from('customers').select('id').eq('organization_id', orgId).eq('primary_email', email).maybeSingle();
-    if (existing) {
-      customerId = existing.id;
-    } else {
-      const { data: created, error: custErr } = await ctx.supabase.from('customers')
-        .insert({ organization_id: orgId, name, primary_email: email }).select('id').single();
-      if (custErr) throw new Error(custErr.message);
-      customerId = created.id;
-      await ctx.supabase.from('customer_identifiers').insert({ organization_id: orgId, customer_id: customerId, kind: 'email', value_normalized: email });
-    }
-  }
-
-  const { data, error } = await ctx.supabase.rpc('create_ticket', {
-    p_brand_id: String(formData.get('brand_id')),
-    p_customer_id: customerId,
-    p_subject: String(formData.get('subject') ?? ''),
-    p_message: String(formData.get('message') ?? ''),
-    p_priority: String(formData.get('priority') ?? 'normal'),
-    p_team_id: (formData.get('team_id') as string) || null,
+  const v = (k: string) => String(formData.get(k) ?? '');
+  const { data } = await rpc('create_ticket_full', {
+    p_brand_id: v('brand_id'),
+    p_email: v('email'),
+    p_name: v('name'),
+    p_subject: v('subject'),
+    p_message: v('message'),
+    p_priority: v('priority') || 'normal',
+    p_team_id: v('team_id') || null,
+    p_issue_type: v('issue_type'),
+    p_sub_issue_type: v('sub_issue_type'),
+    p_sub_sub_issue_type: v('sub_sub_issue_type'),
+    p_order_id: v('order_id'),
+    p_product_name: v('product_name'),
+    p_warehouse_name: v('warehouse_name'),
+    p_parameter_message: v('parameter_message'),
+    p_agent_comment: v('agent_comment'),
     p_idempotency_key: crypto.randomUUID(),
   });
-  if (error) throw new Error(error.message);
   revalidatePath('/inbox');
   revalidatePath('/customers');
   return data as string;
 }
 
-/** Merge: the chosen primary stays open, the other tickets close and their conversations move into it. */
-export async function mergeTicketsAction(formData: FormData): Promise<void> {
-  const primary = String(formData.get('primary'));
+type MergeState = { error?: string } | null;
+
+/** Merge: the chosen primary stays open; the others close and their conversations move into it. */
+export async function mergeTicketsAction(_prev: MergeState, formData: FormData): Promise<MergeState> {
+  const primary = String(formData.get('primary') ?? '');
   const secondary = formData.getAll('secondary').map(String).filter((id) => id && id !== primary);
-  const asNotes = formData.get('as_notes') === 'yes';
-  await rpc('merge_tickets', { p_primary_id: primary, p_secondary_ids: secondary, p_as_notes: asNotes });
+  if (!primary) return { error: 'Choose the ticket that stays open.' };
+  if (secondary.length === 0) return { error: 'Tick at least one other ticket to merge in.' };
+  const ctx = await getContext();
+  if (!ctx) return { error: 'Your session has ended. Sign in again.' };
+  const { error } = await ctx.supabase.rpc('merge_tickets', {
+    p_primary_id: primary,
+    p_secondary_ids: secondary,
+    p_as_notes: formData.get('as_notes') === 'yes',
+  });
+  if (error) return { error: error.message };
   revalidatePath('/inbox');
   revalidatePath(`/tickets/${primary}`);
   secondary.forEach((id) => revalidatePath(`/tickets/${id}`));
