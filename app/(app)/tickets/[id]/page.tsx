@@ -7,10 +7,11 @@ import { updateTicketAction, assignTicketAction, updateTicketDetailsAction } fro
 import { Composer } from '@/components/Composer';
 import { MergeDialog } from '@/components/MergeDialog';
 import { IssueFields, type IssueOpt } from '@/components/IssueFields';
+import { TicketWorkspace, ActivityToggle, MainArea } from '@/components/TicketWorkspace';
 
 const OPEN = ['open', 'in_progress', 'pending_customer', 'pending_internal'];
 
-export default async function TicketWorkspace({ params }: { params: Promise<{ id: string }> }) {
+export default async function TicketWorkspacePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = (await getContext())!;
   const s = ctx.supabase;
@@ -27,7 +28,7 @@ export default async function TicketWorkspace({ params }: { params: Promise<{ id
   const custId = (t.customer as any)?.id as string;
   const [{ data: messages }, { data: events }, { data: queue }, { data: teams }, { data: agents }, { data: options }, { data: candidates }, { data: mergedInto }, { data: survey }] = await Promise.all([
     s.from('ticket_messages').select('id, direction, body_text, sender_email, send_status, provider_message_id, created_at, author:profiles!ticket_messages_author_fk(full_name)').eq('ticket_id', id).order('created_at'),
-    s.from('ticket_events').select('id, event_type, created_at, actor_label, actor:profiles!ticket_events_actor_fk(full_name)').eq('ticket_id', id).order('created_at', { ascending: false }).limit(30),
+    s.from('ticket_events').select('id, event_type, created_at, actor_label, actor:profiles!ticket_events_actor_fk(full_name)').eq('ticket_id', id).order('created_at', { ascending: false }).limit(100),
     s.from('tickets').select('id, ticket_number, subject, status, priority, customer:customers!tickets_customer_fk(name)').in('status', OPEN).order('last_activity_at', { ascending: false }).limit(12),
     s.from('teams').select('id, name').order('name'),
     s.from('profiles').select('id, full_name').eq('status', 'active').order('full_name'),
@@ -41,58 +42,81 @@ export default async function TicketWorkspace({ params }: { params: Promise<{ id
   const cust = t.customer as any;
   const current = { id, ticket_number: t.ticket_number, subject: t.subject, status: t.status, created_at: t.created_at };
 
+  const header = (
+    <>
+      {mergedInto && (
+        <div className="alert warn" style={{ marginBottom: 12 }}>
+          This ticket was merged into <Link href={`/tickets/${(mergedInto as any).target.id}`}>#{(mergedInto as any).target.ticket_number}</Link> and is closed.
+        </div>
+      )}
+      <div className="row spread" style={{ marginBottom: 8 }}>
+        <div className="row"><span className="muted">#{t.ticket_number}</span><StatusBadge status={t.status} /><PriorityBadge priority={t.priority} /><SlaBadge state={sla?.resolution_state} due={sla?.resolution_due_at} /></div>
+        <div className="row">
+          <form action={updateTicketAction}>
+            <input type="hidden" name="ticket_id" value={id} />
+            <input type="hidden" name="status" value="resolved" />
+            <button className="btn" type="submit" disabled={t.status === 'resolved' || t.status === 'closed'}>✓ Resolve</button>
+          </form>
+          <MergeDialog current={current} candidates={(candidates ?? []) as any[]} />
+        </div>
+      </div>
+      <h1 style={{ marginBottom: 16 }}>{t.subject}</h1>
+    </>
+  );
+
+  const conversation = (
+    <div className="stack">
+      {(messages ?? []).length === 0 && <p className="muted">No messages yet.</p>}
+      {(messages ?? []).map((m: any) => {
+        const cls = m.direction === 'internal' ? 'msg note' : m.direction === 'outbound' ? 'msg agent' : 'msg';
+        const who = m.direction === 'inbound' ? (cust?.name ?? m.sender_email ?? 'Customer') : (m.author?.full_name ?? 'Support team');
+        return (
+          <div key={m.id} className={cls}>
+            <header>
+              <Avatar name={who} /><strong>{who}</strong>
+              <span className="muted">{m.direction === 'internal' ? 'Private note' : m.direction === 'outbound' ? 'Reply' : 'Customer'} · {new Date(m.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+              {m.direction === 'outbound' && m.send_status && <Badge tone={m.send_status === 'sent' ? 'success' : 'warn'}>{m.send_status}{m.provider_message_id?.startsWith('DUMMY') ? ' · dummy' : ''}</Badge>}
+            </header>
+            <p>{m.body_text}</p>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const composer = <div style={{ marginTop: 16 }}><Composer ticketId={id} customerEmail={cust?.primary_email ?? ''} /></div>;
+
+  const activity = (
+    <div>
+      {(events ?? []).length === 0 && <p className="muted">No activity yet.</p>}
+      {(events ?? []).map((e: any) => (
+        <div key={e.id} className="activity-row">
+          <div>
+            <strong>{e.actor?.full_name ?? e.actor_label ?? 'System'}</strong>{' '}
+            <em>{describeEvent(e.event_type)}</em>
+          </div>
+          <div className="activity-time">{new Date(e.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="grid" style={{ gridTemplateColumns: '240px minmax(0,1fr) 320px', alignItems: 'start' }}>
-      <aside className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)' }}><h3>Queue</h3><span className="muted">Open tickets</span></div>
-        {(queue ?? []).map((q: any) => (
-          <Link key={q.id} href={`/tickets/${q.id}`} className={`queue-item${q.id === id ? ' active' : ''}`}>
-            <span className="muted">#{q.ticket_number} · {q.customer?.name}</span>
-            <strong>{q.subject}</strong>
-            <span className="row" style={{ gap: 6 }}><PriorityBadge priority={q.priority} /></span>
-          </Link>
-        ))}
-      </aside>
-
-      <section style={{ minWidth: 0 }}>
-        {mergedInto && (
-          <div className="alert warn" style={{ marginBottom: 12 }}>
-            This ticket was merged into <Link href={`/tickets/${(mergedInto as any).target.id}`}>#{(mergedInto as any).target.ticket_number}</Link> and is closed.
-          </div>
-        )}
-        <div className="row spread" style={{ marginBottom: 8 }}>
-          <div className="row"><span className="muted">#{t.ticket_number}</span><StatusBadge status={t.status} /><PriorityBadge priority={t.priority} /><SlaBadge state={sla?.resolution_state} due={sla?.resolution_due_at} /></div>
-          <div className="row">
-            <form action={updateTicketAction}>
-              <input type="hidden" name="ticket_id" value={id} />
-              <input type="hidden" name="status" value="resolved" />
-              <button className="btn" type="submit" disabled={t.status === 'resolved' || t.status === 'closed'}>✓ Resolve</button>
-            </form>
-            <MergeDialog current={current} candidates={(candidates ?? []) as any[]} />
-          </div>
-        </div>
-        <h1 style={{ marginBottom: 16 }}>{t.subject}</h1>
-
-        <div className="stack">
-          {(messages ?? []).length === 0 && <p className="muted">No messages yet.</p>}
-          {(messages ?? []).map((m: any) => {
-            const cls = m.direction === 'internal' ? 'msg note' : m.direction === 'outbound' ? 'msg agent' : 'msg';
-            const who = m.direction === 'inbound' ? (cust?.name ?? m.sender_email ?? 'Customer') : (m.author?.full_name ?? 'Support team');
-            return (
-              <div key={m.id} className={cls}>
-                <header>
-                  <Avatar name={who} /><strong>{who}</strong>
-                  <span className="muted">{m.direction === 'internal' ? 'Private note' : m.direction === 'outbound' ? 'Reply' : 'Customer'} · {new Date(m.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-                  {m.direction === 'outbound' && m.send_status && <Badge tone={m.send_status === 'sent' ? 'success' : 'warn'}>{m.send_status}{m.provider_message_id?.startsWith('DUMMY') ? ' · dummy' : ''}</Badge>}
-                </header>
-                <p>{m.body_text}</p>
-              </div>
-            );
-          })}
-        </div>
-
-        <div style={{ marginTop: 16 }}><Composer ticketId={id} customerEmail={cust?.primary_email ?? ''} /></div>
-      </section>
+    <TicketWorkspace
+      queue={
+        <aside className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)' }}><h3>Queue</h3><span className="muted">Open tickets</span></div>
+          {(queue ?? []).map((q: any) => (
+            <Link key={q.id} href={`/tickets/${q.id}`} className={`queue-item${q.id === id ? ' active' : ''}`}>
+              <span className="muted">#{q.ticket_number} · {q.customer?.name}</span>
+              <strong>{q.subject}</strong>
+              <span className="row" style={{ gap: 6 }}><PriorityBadge priority={q.priority} /></span>
+            </Link>
+          ))}
+        </aside>
+      }
+    >
+      <MainArea header={header} conversation={conversation} composer={composer} activity={activity} />
 
       <aside className="stack">
         <div className="card">
@@ -133,8 +157,10 @@ export default async function TicketWorkspace({ params }: { params: Promise<{ id
           </form>
         </div>
 
+        <ActivityToggle count={(events ?? []).length} />
+
         <div className="card">
-          <h3>Customer</h3>
+          <h3>Requester</h3>
           <div className="row" style={{ marginTop: 12 }}><Avatar name={cust?.name} /><div><strong>{cust?.name}</strong></div></div>
           <dl className="kv" style={{ marginTop: 12 }}>
             <dt>Email</dt><dd style={{ wordBreak: 'break-all' }}>{cust?.primary_email ?? '—'}</dd>
@@ -164,20 +190,7 @@ export default async function TicketWorkspace({ params }: { params: Promise<{ id
             </div>
           )}
         </div>
-
-        <div className="card">
-          <h3>Activity</h3>
-          <div className="stack" style={{ marginTop: 12 }}>
-            {(events ?? []).length === 0 && <p className="muted">No activity yet.</p>}
-            {(events ?? []).map((e: any) => (
-              <div key={e.id}>
-                <span><strong>{e.actor?.full_name ?? e.actor_label ?? 'System'}</strong> · {describeEvent(e.event_type)}</span>
-                <div className="muted">{new Date(e.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
-              </div>
-            ))}
-          </div>
-        </div>
       </aside>
-    </div>
+    </TicketWorkspace>
   );
 }
