@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/37010921/README.md)
 # Staze Support desk (Next.js + Supabase)
 
 Agent, admin and analytics portals built from the "Staze Support — Design system v1.0" PDF. The customer help-desk portal (home, knowledge base, my tickets, submit ticket, feedback, profile) is out of scope here.
