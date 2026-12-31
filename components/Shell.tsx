@@ -1,38 +1,25 @@
-import { signOut } from '@/app/login/actions';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
-import { initials } from '@/lib/tickets';
+import { Sidebar } from './Sidebar';
 
-const RAIL = [
-  { href: '/dashboard', icon: 'home', label: 'Home' },
-  { href: '/inbox', icon: 'ticket', label: 'Tickets' },
-  { href: '/notifications', icon: 'bell', label: 'Notifications' },
-  { href: '/knowledge', icon: 'book', label: 'Knowledge base' },
-  { href: '/customers', icon: 'people', label: 'Customers' },
-  { href: '/reports', icon: 'chart', label: 'Reports' },
-  { href: '/settings', icon: 'sliders', label: 'Settings' },
-];
-
+/** App frame: collapsible side menu on the left, compact header (search, online, new ticket) on the top right. */
 export function Shell({ name, role, children }: { name: string | null | undefined; role?: string; children: ReactNode }) {
   return (
     <div className="shell">
-      <nav className="rail" aria-label="Main">
-        <div className="logo" style={{ marginBottom: 12 }}>S</div>
-        {RAIL.map((r) => (
-          <Link key={r.href} href={r.href} title={r.label} aria-label={r.label}><Icon name={r.icon} /></Link>
-        ))}
-      </nav>
-      <div style={{ minWidth: 0 }}>
+      <Sidebar name={name} role={role} />
+      <div className="content">
         <header className="topbar">
-          <form action="/inbox" method="get">
-            <input name="q" placeholder="Search tickets, contacts, articles…" aria-label="Search tickets" />
+          <form action="/inbox" method="get" className="topbar-search" role="search">
+            <Icon name="search" size={18} />
+            <input name="q" placeholder="Search tickets, customers…" aria-label="Search tickets and customers" />
           </form>
-          <span className="online">Online</span>
-          <Link href="/notifications" className="btn ghost" aria-label="Notifications"><Icon name="bell" size={20} /></Link>
-          <Link href="/tickets/new" className="btn"><Icon name="plus" size={18} /> New ticket</Link>
-          <span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}><span className="avatar" title={name ?? ''}>{initials(name)}</span><span style={{ lineHeight: 1.2 }}><strong style={{ fontSize: 13 }}>{name}</strong><span className="muted" style={{ display: 'block' }}>{role}</span></span></span>
-          <form action={signOut}><button className="btn ghost sm" type="submit">Sign out</button></form>
+          <div className="topbar-actions">
+            <span className="online-widget" title="You are online">Online</span>
+            <Link href="/tickets/new" className="btn btn-compact" title="Create a new ticket">
+              <Icon name="plus" size={16} /> New ticket
+            </Link>
+          </div>
         </header>
         <main className="main">{children}</main>
       </div>

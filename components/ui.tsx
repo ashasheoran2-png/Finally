@@ -32,12 +32,16 @@ export function EmptyState({ icon = 'inbox', title, body, action }: { icon?: str
   );
 }
 
-export function Kpi({ label, value, note, tone = 'muted' }: { label: string; value: ReactNode; note?: string; tone?: string }) {
+export function Kpi({ label, value, note, tone, icon }: { label: string; value: ReactNode; note?: string; tone?: string; icon?: string }) {
+  const kind = tone === 'danger' ? 'danger' : tone === 'success' ? 'success' : tone === 'warn' ? 'warn' : '';
   return (
     <div className="card kpi">
-      <div className="muted">{label}</div>
+      <div className="kpi-top">
+        <span className="label">{label}</span>
+        {icon && <span className={`kpi-icon ${kind}`} aria-hidden="true"><Icon name={icon} size={20} /></span>}
+      </div>
       <div className="value num">{value}</div>
-      {note && <div className={`muted`} style={{ color: tone === 'danger' ? 'var(--danger)' : tone === 'success' ? 'var(--success)' : undefined }}>{note}</div>}
+      {note && <div className="muted" style={{ color: kind === 'danger' ? 'var(--danger)' : kind === 'success' ? 'var(--success)' : undefined }}>{note}</div>}
     </div>
   );
 }
