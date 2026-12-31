@@ -8,6 +8,7 @@ const RAIL = [
   { href: '/dashboard', icon: 'home', label: 'Home' },
   { href: '/inbox', icon: 'ticket', label: 'Tickets' },
   { href: '/notifications', icon: 'bell', label: 'Notifications' },
+  { href: '/knowledge', icon: 'book', label: 'Knowledge base' },
   { href: '/customers', icon: 'people', label: 'Customers' },
   { href: '/reports', icon: 'chart', label: 'Reports' },
   { href: '/settings', icon: 'sliders', label: 'Settings' },
