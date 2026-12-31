@@ -120,8 +120,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               <table>
                 <thead>
                   <tr>
-                    <th style={{ width: 36 }}><span className="sr-only" /></th>
-                    <th>ID</th><th>Subject</th><th>Status</th><th>Priority</th><th>SLA</th><th>Agent</th><th>Group</th><th>Updated</th>
+                    <th style={{ width: 36 }} />
+                    <th>ID</th><th>Subject and customer</th><th>Status</th><th>Priority</th><th>SLA</th><th>Agent</th><th>Updated</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -129,12 +129,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                     <tr key={r.id}>
                       <td><input type="checkbox" name="ids" value={r.id} style={{ width: 16, minHeight: 16 }} aria-label={`Select #${r.ticket_number}`} /></td>
                       <td className="num"><strong>#{r.ticket_number}</strong></td>
-                      <td className="subject"><Link href={`/tickets/${r.id}`}>{r.subject}</Link><span className="muted">{r.customer?.name}{r.brand ? ` · ${r.brand.name}` : ''}</span></td>
+                      <td className="subject"><Link href={`/tickets/${r.id}`}>{r.subject}</Link><span className="muted">{r.customer?.name}</span></td>
                       <td><StatusBadge status={r.status} /></td>
                       <td><PriorityBadge priority={r.priority} /></td>
                       <td><SlaBadge state={r.sla?.[0]?.resolution_state} due={r.sla?.[0]?.resolution_due_at} /></td>
                       <td>{r.assignee ? <span className="row" style={{ flexWrap: 'nowrap' }}><Avatar name={r.assignee.full_name} />{r.assignee.full_name}</span> : <span className="muted">Unassigned</span>}</td>
-                      <td>{r.team?.name ?? <span className="muted">—</span>}</td>
                       <td className="muted">{new Date(r.last_activity_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
                     </tr>
                   ))}

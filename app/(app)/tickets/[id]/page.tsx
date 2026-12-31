@@ -51,7 +51,7 @@ export default async function TicketWorkspacePage({ params }: { params: Promise<
       )}
       <div className="row spread" style={{ marginBottom: 8 }}>
         <div className="row"><span className="muted">#{t.ticket_number}</span><StatusBadge status={t.status} /><PriorityBadge priority={t.priority} /><SlaBadge state={sla?.resolution_state} due={sla?.resolution_due_at} /></div>
-        <div className="row">
+        <div className="row action-bar">
           <form action={updateTicketAction}>
             <input type="hidden" name="ticket_id" value={id} />
             <input type="hidden" name="status" value="resolved" />

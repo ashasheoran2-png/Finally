@@ -231,3 +231,101 @@ tbody tr:last-child td { border-bottom: none; }
 .sidebar .nav-item.active { font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 .topbar { backdrop-filter: saturate(1.4) blur(8px); background: color-mix(in srgb, var(--surface) 92%, transparent); }
 .online-widget { background: var(--success-bg); padding: 4px 10px; border-radius: 999px; font-weight: 600; }
+
+/* ===== UI polish v4: one scale for spacing, radius and controls; restrained effects; responsive ===== */
+:root {
+  --r-sm: 8px; --r-md: 10px; --r-lg: 16px; --r-xl: 18px;
+  --ctrl-h: 36px; --ctrl-h-sm: 30px; --row-h: 48px; --gutter: 28px;
+}
+body { font-size: 14px; line-height: 21px; }
+.main { padding: 24px var(--gutter); }
+
+/* Cards: flat, one border, one soft shadow. No hover lift. */
+.card { border-radius: var(--r-lg); padding: 20px; box-shadow: var(--shadow-sm); transition: none; }
+.card:hover { box-shadow: var(--shadow-sm); }
+
+/* Controls: same height, radius and focus everywhere */
+.btn, input, select, textarea { border-radius: var(--r-md); }
+input, select { height: var(--ctrl-h); }
+textarea { border-radius: var(--r-sm); }
+.btn { height: var(--ctrl-h); padding: 0 14px; font-weight: 600; box-shadow: none; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.btn:not(.ghost):not(.secondary):not(.danger):hover { transform: none; box-shadow: none; }
+.btn.sm { height: var(--ctrl-h-sm); padding: 0 12px; font-size: 13px; }
+.btn.lg { height: 44px; padding: 0 20px; font-size: 15px; }
+.btn.secondary { border-color: var(--border); }
+.btn.ghost:hover { background: var(--accent-tint); color: var(--accent); }
+.btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible, .nav-item:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-tint); }
+.btn[aria-disabled=true], .btn:disabled { opacity: .45; }
+
+/* Badges: one size for status, priority and SLA */
+.badge { height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; line-height: 22px; font-weight: 600; }
+.badge.dot::before { width: 6px; height: 6px; box-shadow: none; }
+
+/* Tables: 40px header, 48px rows, hover and selected states */
+table { font-size: 14px; }
+thead th { height: 40px; font-size: 11px; color: var(--muted); }
+tbody td { height: var(--row-h); }
+tbody tr:hover { background: var(--accent-tint); }
+tbody tr.selected, tbody tr:has(input:checked) { background: var(--accent-tint); }
+.table-wrap { border-radius: var(--r-lg); box-shadow: none; }
+
+/* Sidebar: clear selected state with an accent bar */
+.nav-item { height: 40px; border-radius: var(--r-md); }
+.nav-item:hover { background: var(--canvas); color: var(--ink); }
+.nav-item.active, .sidebar .nav-item.active { background: var(--accent-tint); color: var(--accent); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+
+/* Top bar: search, online and new ticket sit on one line */
+.topbar { padding: 10px var(--gutter); box-shadow: none; }
+.topbar-search input { height: var(--ctrl-h); border-radius: var(--r-md); }
+
+/* Page headings */
+.page-head { margin-bottom: 20px; }
+.page-head h1 { font-size: 26px; line-height: 32px; }
+
+/* Empty states: quieter */
+.empty { padding: 32px 20px; }
+
+/* Responsive: tablet */
+@media (max-width: 1100px) {
+  .ticket-grid { grid-template-columns: 200px minmax(0,1fr); }
+  .ticket-grid > aside:last-child { grid-column: 1 / -1; }
+  .cols-kpi { grid-template-columns: repeat(3, minmax(0,1fr)) !important; }
+}
+
+/* Responsive: phone. Sidebar becomes a bottom-aligned bar, layouts stack, tables scroll sideways inside their card */
+@media (max-width: 768px) {
+  .shell { flex-direction: column; }
+  .sidebar, .sidebar.open { width: 100%; height: auto; position: sticky; bottom: 0; top: auto; flex-direction: row; border-right: none; border-top: 1px solid var(--border); padding: 6px 8px; order: 2; }
+  .sidebar-top { display: none; }
+  .sidebar nav { flex-direction: row; overflow-x: auto; flex: 1; }
+  .sidebar-bottom { border-top: none; padding-top: 0; }
+  .content { order: 1; }
+  .topbar { flex-wrap: wrap; padding: 10px 16px; }
+  .topbar-search { max-width: none; flex-basis: 100%; }
+  .topbar-actions { margin-left: 0; }
+  .main { padding: 16px; }
+  .ticket-grid, .grid.cols-2, .grid.cols-3, .grid[style*="gridTemplateColumns"] { grid-template-columns: 1fr !important; }
+  .cols-kpi { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
+  .kpi .value { font-size: 26px; line-height: 32px; }
+  .table-wrap { overflow-x: auto; }
+  .profile-menu { bottom: 52px; right: 0; left: auto; }
+}
+.action-bar { gap: 8px; }
+.action-bar .btn { min-width: 0; }
+
+/* Phones: several pages set their column layout inline. Stack them on small screens. */
+@media (max-width: 768px) {
+  [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+  .card { padding: 16px; }
+  .page-head { flex-direction: column; align-items: flex-start; }
+  .row { gap: 8px; }
+  .action-bar { width: 100%; }
+  .action-bar .btn { flex: 1; }
+  .activity-panel { min-height: 0; }
+}
+@media (max-width: 1100px) {
+  [style*="grid-template-columns"][style*="220px"], [style*="grid-template-columns"][style*="240px"] { grid-template-columns: 1fr !important; }
+}
