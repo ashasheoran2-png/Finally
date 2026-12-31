@@ -60,7 +60,9 @@ export function describeEvent(type: string) {
     automation_routed: 'routed a ticket by automation', status_or_priority_changed: 'changed status or priority',
     note_added: 'added a private note', reply_queued: 'queued a reply', reply_sent: 'sent a reply',
     sla_breached: 'SLA breached', sla_warning: 'SLA warning', notification: 'raised an alert',
-    assignment_skipped: 'skipped auto-assignment',
+    assignment_skipped: 'skipped auto-assignment', details_updated: 'updated the ticket details',
+    escalated: 'escalated the ticket', csat_received: 'received a CSAT rating', routing_skipped: 'could not route the ticket',
+    merged_from: 'merged tickets into this one', merged_into: 'was merged into another ticket',
   };
   return map[type] ?? type.replaceAll('_', ' ');
 }
